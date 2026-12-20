@@ -1,0 +1,40 @@
+name: Build ESP32-S3 Firmware
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'konsol_ble/**'
+      - '.github/workflows/build.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: ESP32 core ve kutuphaneleri kur
+        run: |
+          arduino-cli config init --overwrite
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.5
+          arduino-cli lib install "Adafruit GFX Library" "Adafruit SSD1306"
+
+      - name: Derle (ESP32-S3 N16R8)
+        run: |
+          arduino-cli compile \
+            --fqbn esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=huge_app,PSRAM=opi \
+            --output-dir build \
+            konsol_ble
+          find "$HOME/.arduino15/packages/esp32" -name "boot_app0.bin" -exec cp {} build/ \; -quit || true
+          ls -la build
+
+      - name: BIN dosyalarini yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: konsol-ble-bin
+          path: build/*.bin
+          
